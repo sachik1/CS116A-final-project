@@ -1,0 +1,296 @@
+mod camera;
+mod film;
+mod light;
+mod material;
+mod plane;
+mod polymesh;
+mod ray;
+mod render;
+mod scene;
+mod shape;
+mod sphere;
+
+use std::{
+    env,
+    error::Error,
+    fs,
+    sync::Arc,
+};
+
+use glam::Vec3;
+
+use camera::Camera;
+use light::PointLight;
+use material::Material;
+use polymesh::{PolyMesh, Triangle};
+use render::{render, render_earth};
+use scene::Scene;
+use sphere::Sphere;
+
+const WIDTH: u32 = 800;
+const HEIGHT: u32 = 600;
+
+fn material(diffuse: Vec3, shine: f32) -> Material {
+    Material::new(
+        diffuse,
+        Vec3::splat(0.38),
+        shine,
+    )
+}
+
+fn pyramid(material: Material) -> PolyMesh {
+    let mut mesh = PolyMesh::new(material);
+
+    mesh.vertices = vec![
+        Vec3::new(-0.8, 0.0, -0.8),
+        Vec3::new(0.8, 0.0, -0.8),
+        Vec3::new(0.8, 0.0, 0.8),
+        Vec3::new(-0.8, 0.0, 0.8),
+        Vec3::new(0.0, 1.6, 0.0),
+    ];
+
+    for idx in [
+        [0, 1, 4],
+        [1, 2, 4],
+        [2, 3, 4],
+        [3, 0, 4],
+        [2, 1, 0],
+        [3, 2, 0],
+    ] {
+        mesh.triangles.push(Triangle {
+            vertices: idx,
+            normals: [None; 3],
+        });
+    }
+
+    mesh
+}
+
+fn scene_for_mode(
+    mode: &str,
+) -> Result<Scene, Box<dyn Error>> {
+    let mut scene = Scene::new();
+
+    scene.ambient = 0.18;
+
+    if mode == "earth" {
+        let texture = Arc::new(
+            image::open("assets/earth-map.jpg")?.to_rgb8(),
+        );
+
+        scene.ambient = 0.10;
+
+        scene.add_shape(
+            Sphere::new(
+                Vec3::ZERO,
+                1.7,
+                Material::new(
+                    Vec3::ONE,
+                    Vec3::splat(0.16),
+                    75.0,
+                ),
+            )
+            .with_texture(texture),
+        );
+
+        scene.add_light(PointLight {
+            position: Vec3::new(-4.0, 3.5, 5.0),
+            color: Vec3::ONE,
+            intensity: 1.2,
+        });
+
+        return Ok(scene);
+
+    } else if mode == "pyramid" {
+        scene.add_shape(
+            pyramid(material(
+                Vec3::new(0.78, 0.34, 0.18),
+                40.0,
+            ))
+        );
+
+    } else if mode == "teapot" {
+        let teapot = PolyMesh::from_obj(
+            "assets/public_teapot.obj",
+            material(
+                Vec3::new(0.78, 0.55, 0.25),
+                65.0,
+            ),
+        )
+        .map_err(|e| {
+            format!("Teapot loading failed: {e}")
+        })?;
+
+        println!(
+            "Public domain teapot loaded: {} vertices, {} triangles, {} normals",
+            teapot.vertices.len(),
+            teapot.triangles.len(),
+            teapot.vertex_normals.len()
+        );
+
+        scene.add_shape(teapot);
+
+    } else {
+        for (file, color, shine) in [
+            (
+                "assets/vase.obj",
+                Vec3::new(0.12, 0.48, 0.67),
+                100.0,
+            ),
+            (
+                "assets/table.obj",
+                Vec3::new(0.56, 0.34, 0.20),
+                28.0,
+            ),
+            (
+                "assets/backdrop.obj",
+                Vec3::new(0.42, 0.44, 0.52),
+                12.0,
+            ),
+            (
+                "assets/floor.obj",
+                Vec3::new(0.26, 0.29, 0.35),
+                10.0,
+            ),
+        ] {
+            let mesh = PolyMesh::from_obj(
+                file,
+                material(color, shine),
+            )
+            .map_err(|e| {
+                format!("Cannot load {file}: {e}")
+            })?;
+
+            println!(
+                "Loaded {file}: {} vertices, {} triangles, {} normals",
+                mesh.vertices.len(),
+                mesh.triangles.len(),
+                mesh.vertex_normals.len()
+            );
+
+            scene.add_shape(mesh);
+        }
+    }
+
+    for (position, color, intensity) in [
+        (
+            Vec3::new(-3.0, 6.0, 4.0),
+            Vec3::new(1.0, 0.91, 0.82),
+            0.85,
+        ),
+        (
+            Vec3::new(4.0, 4.0, 2.0),
+            Vec3::new(0.78, 0.86, 1.0),
+            0.65,
+        ),
+        (
+            Vec3::new(1.0, 5.0, -3.0),
+            Vec3::ONE,
+            0.55,
+        ),
+    ] {
+        scene.add_light(PointLight {
+            position,
+            color,
+            intensity,
+        });
+    }
+
+    Ok(scene)
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let mode = env::args()
+        .nth(1)
+        .unwrap_or_else(|| "final".into());
+
+    let scene = scene_for_mode(&mode)?;
+
+    fs::create_dir_all("output")?;
+
+    let views: Vec<(&str, Vec3, Vec3)> =
+        if mode == "earth" {
+            vec![
+                (
+                    "earth_final.png",
+                    Vec3::new(0.0, 0.2, 5.4),
+                    Vec3::ZERO,
+                ),
+            ]
+        } else if mode == "pyramid" {
+            vec![
+                (
+                    "pyramid_test.png",
+                    Vec3::new(3.0, 2.5, 5.5),
+                    Vec3::new(0.0, 0.7, 0.0),
+                ),
+            ]
+        } else if mode == "teapot" {
+            vec![
+                (
+                    "public_teapot_test.png",
+                    Vec3::new(5.0, 3.5, 8.0),
+                    Vec3::new(0.0, 1.2, 0.0),
+                ),
+            ]
+        } else {
+            vec![
+                (
+                    "vase_front.png",
+                    Vec3::new(0.0, 2.6, 7.2),
+                    Vec3::new(0.0, 1.35, 0.0),
+                ),
+                (
+                    "vase_left.png",
+                    Vec3::new(-5.6, 3.2, 5.4),
+                    Vec3::new(0.0, 1.35, 0.0),
+                ),
+                (
+                    "vase_high.png",
+                    Vec3::new(4.7, 5.2, 5.0),
+                    Vec3::new(0.0, 1.2, 0.0),
+                ),
+            ]
+        };
+
+    for (name, eye, target) in views {
+        let camera = Camera::new(
+            eye,
+            target,
+            Vec3::Y,
+            WIDTH as f32 / HEIGHT as f32,
+            if mode == "earth" {
+                41.0
+            } else {
+                43.0
+            },
+        );
+
+        println!("Rendering {name}...");
+
+        let film = if mode == "earth" {
+            render_earth(
+                &camera,
+                &scene,
+                WIDTH,
+                HEIGHT,
+            )
+        } else {
+            render(
+                &camera,
+                &scene,
+                WIDTH,
+                HEIGHT,
+                [22, 25, 34],
+            )
+        };
+
+        film.save_png(
+            format!("output/{name}")
+        )?;
+
+        println!("Saved output/{name}");
+    }
+
+    Ok(())
+}

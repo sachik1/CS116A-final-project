@@ -1,0 +1,222 @@
+use glam::Vec3;
+
+use crate::{
+    camera::Camera,
+    film::{Color, Film},
+    ray::Ray,
+    scene::Scene,
+    shape::HitRecord,
+};
+
+const EPSILON: f32 = 0.001;
+
+fn to_color(color: Vec3) -> Color {
+    let c = color.clamp(Vec3::ZERO, Vec3::ONE);
+
+    [
+        (c.x * 255.0).round() as u8,
+        (c.y * 255.0).round() as u8,
+        (c.z * 255.0).round() as u8,
+    ]
+}
+
+fn is_shadowed(
+    hit: &HitRecord,
+    light_position: Vec3,
+    scene: &Scene,
+) -> bool {
+    let toward_light = light_position - hit.point;
+    let distance = toward_light.length();
+
+    if distance <= EPSILON {
+        return false;
+    }
+
+    let direction = toward_light / distance;
+
+    let sign = if hit.normal.dot(direction) >= 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
+
+    let origin =
+        hit.point + hit.normal * (EPSILON * sign);
+
+    let shadow_ray = Ray::new(origin, direction);
+
+    scene
+        .hit(
+            &shadow_ray,
+            EPSILON,
+            distance - EPSILON,
+        )
+        .is_some()
+}
+
+fn shade_pixel(
+    hit: &HitRecord,
+    camera_position: Vec3,
+    scene: &Scene,
+) -> Vec3 {
+    let material = hit.material;
+
+    let n = hit.normal.normalize();
+
+    let v = (camera_position - hit.point).normalize();
+
+    let mut color = material.diffuse * scene.ambient;
+
+    for light in &scene.lights {
+        let to_light = light.position - hit.point;
+
+        let distance = to_light.length();
+
+        if distance <= EPSILON {
+            continue;
+        }
+
+        let l = to_light / distance;
+
+        let lambert = n.dot(l).max(0.0);
+
+        if lambert <= 0.0 {
+            continue;
+        }
+
+        if is_shadowed(hit, light.position, scene) {
+            continue;
+        }
+
+        let diffuse = material.diffuse * lambert;
+
+        let half_vector = l + v;
+
+        let specular = if half_vector.length_squared()
+            > 1e-12
+        {
+            let h = half_vector.normalize();
+
+            let specular_factor = n
+                .dot(h)
+                .max(0.0)
+                .powf(material.shininess);
+
+            material.specular * specular_factor
+        } else {
+            Vec3::ZERO
+        };
+
+        color += (diffuse + specular)
+            * light.color
+            * light.intensity;
+    }
+
+    color.clamp(Vec3::ZERO, Vec3::ONE)
+}
+
+fn starfield(x: u32, y: u32) -> Color {
+    let cell_x = x / 10;
+    let cell_y = y / 10;
+
+    let mut hash = cell_x.wrapping_mul(374_761_393)
+        ^ cell_y.wrapping_mul(668_265_263);
+
+    hash = (hash ^ (hash >> 13))
+        .wrapping_mul(1_274_126_177);
+
+    hash ^= hash >> 16;
+
+    let star_x = (hash >> 8) % 10;
+    let star_y = (hash >> 16) % 10;
+
+    if hash % 6 == 0
+        && x % 10 == star_x
+        && y % 10 == star_y
+    {
+        let brightness = 150 + (hash % 106) as u8;
+
+        [brightness, brightness, brightness]
+    } else {
+        [0, 0, 0]
+    }
+}
+
+pub fn render_earth(
+    camera: &Camera,
+    scene: &Scene,
+    width: u32,
+    height: u32,
+) -> Film {
+    render_internal(
+        camera,
+        scene,
+        width,
+        height,
+        [0, 0, 0],
+        true,
+    )
+}
+
+pub fn render(
+    camera: &Camera,
+    scene: &Scene,
+    width: u32,
+    height: u32,
+    background: Color,
+) -> Film {
+    render_internal(
+        camera,
+        scene,
+        width,
+        height,
+        background,
+        false,
+    )
+}
+
+fn render_internal(
+    camera: &Camera,
+    scene: &Scene,
+    width: u32,
+    height: u32,
+    background: Color,
+    stars: bool,
+) -> Film {
+    let mut film = Film::new(
+        width,
+        height,
+        background,
+    );
+
+    for y in 0..height {
+        for x in 0..width {
+            let s = (x as f32 + 0.5) / width as f32;
+
+            let t = 1.0
+                - (y as f32 + 0.5) / height as f32;
+
+            let ray = camera.ray(s, t);
+
+            let pixel = if let Some(hit) = scene.hit(
+                &ray,
+                EPSILON,
+                f32::INFINITY,
+            ) {
+                to_color(shade_pixel(
+                    &hit,
+                    camera.eye(),
+                    scene,
+                ))
+            } else if stars {
+                starfield(x, y)
+            } else {
+                background
+            };
+
+            film.set_pixel(x, y, pixel);
+        }
+    }
+
+    film
+}
