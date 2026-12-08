@@ -9,6 +9,7 @@ mod render;
 mod scene;
 mod shape;
 mod sphere;
+mod festival;
 
 use std::{
     env,
@@ -203,6 +204,39 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mode = env::args()
         .nth(1)
         .unwrap_or_else(|| "final".into());
+    
+    if mode == "festival" {
+    let scene = festival::build_scene();
+
+    let width = 640;
+    let height = 360;
+
+    let camera = Camera::new(
+        Vec3::new(6.0, 2.8, 9.0),
+        Vec3::new(0.0, 2.2, -2.0),
+        Vec3::Y,
+        width as f32 / height as f32,
+        50.0,
+    );
+
+    fs::create_dir_all("output")?;
+
+    println!("Rendering lantern festival...");
+
+    let film = render(
+        &camera,
+        &scene,
+        width,
+        height,
+        [10, 15, 38],
+    );
+
+        film.save_png("output/festival_baseline.png")?;
+
+        println!("Saved output/festival_baseline.png");
+
+        return Ok(());
+    }
 
     let scene = scene_for_mode(&mode)?;
 
