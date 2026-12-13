@@ -10,6 +10,7 @@ mod scene;
 mod shape;
 mod sphere;
 mod festival;
+mod sampling;
 
 use std::{
     env,
@@ -24,7 +25,7 @@ use camera::Camera;
 use light::PointLight;
 use material::Material;
 use polymesh::{PolyMesh, Triangle};
-use render::{render, render_earth};
+use render::{render, render_earth, render_sampled};
 use scene::Scene;
 use sphere::Sphere;
 
@@ -221,21 +222,61 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     fs::create_dir_all("output")?;
 
-    println!("Rendering lantern festival...");
+    // Read the desired samples per pixel from the command line.
+    let samples_per_pixel: u32 = env::args()
+        .nth(2)
+        .unwrap_or_else(|| "16".to_string())
+        .parse()?;
 
-    let film = render(
+    // Our stratified sampler uses a square grid.
+    let grid_size = match samples_per_pixel {
+        1 => 1,
+        4 => 2,
+        16 => 4,
+        64 => 8,
+        256 => 16,
+        _ => {
+            return Err(
+                "Use 1, 4, 16, 64, or 256 samples per pixel."
+                    .into()
+            );
+        }
+    };
+
+    println!(
+        "Rendering lantern festival with {} samples per pixel...",
+        samples_per_pixel
+    );
+
+    // Measure actual render time.
+    let start = std::time::Instant::now();
+
+    let film = render_sampled(
         &camera,
         &scene,
         width,
         height,
         [10, 15, 38],
+        grid_size,
     );
 
-        film.save_png("output/festival_baseline.png")?;
+    let elapsed = start.elapsed();
 
-        println!("Saved output/festival_baseline.png");
+    let filename = format!(
+        "output/festival_{}spp.png",
+        samples_per_pixel
+    );
 
-        return Ok(());
+    film.save_png(&filename)?;
+
+    println!("Saved {}", filename);
+
+    println!(
+        "Rendering time: {:.2} seconds",
+        elapsed.as_secs_f64()
+    );
+
+    return Ok(());
     }
 
     let scene = scene_for_mode(&mode)?;

@@ -1,4 +1,6 @@
 use glam::Vec3;
+use rand::{rngs::StdRng, SeedableRng};
+use crate::sampling::jittered_samples;
 
 use crate::{
     camera::Camera,
@@ -18,6 +20,14 @@ fn to_color(color: Vec3) -> Color {
         (c.y * 255.0).round() as u8,
         (c.z * 255.0).round() as u8,
     ]
+}
+
+fn from_color(color: Color) -> Vec3 {
+    Vec3::new(
+        color[0] as f32 / 255.0,
+        color[1] as f32 / 255.0,
+        color[2] as f32 / 255.0,
+    )
 }
 
 fn is_shadowed(
@@ -155,6 +165,7 @@ pub fn render_earth(
         height,
         [0, 0, 0],
         true,
+        1,
     )
 }
 
@@ -172,6 +183,27 @@ pub fn render(
         height,
         background,
         false,
+        1,
+    )
+}
+
+/// Render an image using stratified jittered supersampling.
+pub fn render_sampled(
+    camera: &Camera,
+    scene: &Scene,
+    width: u32,
+    height: u32,
+    background: Color,
+    grid_size: u32,
+) -> Film {
+    render_internal(
+        camera,
+        scene,
+        width,
+        height,
+        background,
+        false,
+        grid_size,
     )
 }
 
@@ -182,6 +214,7 @@ fn render_internal(
     height: u32,
     background: Color,
     stars: bool,
+    grid_size: u32,
 ) -> Film {
     let mut film = Film::new(
         width,
@@ -189,32 +222,62 @@ fn render_internal(
         background,
     );
 
+    // Fixed seed makes renders reproducible.
+    let mut rng = StdRng::seed_from_u64(42);
+
     for y in 0..height {
         for x in 0..width {
-            let s = (x as f32 + 0.5) / width as f32;
 
-            let t = 1.0
-                - (y as f32 + 0.5) / height as f32;
+            // Generate subpixel sample locations.
+            let samples = jittered_samples(
+                grid_size,
+                &mut rng,
+            );
 
-            let ray = camera.ray(s, t);
+            let mut accumulated_color = Vec3::ZERO;
 
-            let pixel = if let Some(hit) = scene.hit(
-                &ray,
-                EPSILON,
-                f32::INFINITY,
-            ) {
-                to_color(shade_pixel(
-                    &hit,
-                    camera.eye(),
-                    scene,
-                ))
-            } else if stars {
-                starfield(x, y)
-            } else {
-                background
-            };
+            // Trace one ray for each subpixel sample.
+            for &(offset_x, offset_y) in &samples {
 
-            film.set_pixel(x, y, pixel);
+                let s = (x as f32 + offset_x)
+                    / width as f32;
+
+                let t = 1.0
+                    - (y as f32 + offset_y)
+                    / height as f32;
+
+                let ray = camera.ray(s, t);
+
+                let sample_color =
+                    if let Some(hit) = scene.hit(
+                        &ray,
+                        EPSILON,
+                        f32::INFINITY,
+                    ) {
+                        shade_pixel(
+                            &hit,
+                            camera.eye(),
+                            scene,
+                        )
+                    } else if stars {
+                        from_color(starfield(x, y))
+                    } else {
+                        from_color(background)
+                    };
+
+                accumulated_color += sample_color;
+            }
+
+            // Average all sampled colors.
+            let averaged_color =
+                accumulated_color / samples.len() as f32;
+
+            // Convert the final color into RGB.
+            film.set_pixel(
+                x,
+                y,
+                to_color(averaged_color),
+            );
         }
     }
 
