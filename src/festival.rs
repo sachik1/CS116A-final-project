@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 use crate::{
-    light::PointLight,
+    light::{PointLight, AreaLight},
     material::Material,
     plane::Plane,
     polymesh::{PolyMesh, Triangle},
@@ -164,19 +164,29 @@ pub fn build_scene() -> Scene {
         )
     );
 
-    // Cool nighttime lighting.
+    // Cool nighttime fill lighting.
     scene.add_light(PointLight {
         position: Vec3::new(-6.0, 8.0, 5.0),
         color: Vec3::new(0.45, 0.55, 1.0),
-        intensity: 0.5,
+        intensity: 0.35,
     });
 
-    // Temporary warm festival lighting.
-    scene.add_light(PointLight {
-        position: Vec3::new(2.0, 5.0, 3.0),
-        color: Vec3::new(1.0, 0.65, 0.25),
-        intensity: 0.8,
-    });
+    // Main warm rectangular area light.
+    scene.add_area_light(AreaLight::new(
+        Vec3::new(2.0, 5.0, 3.0),
+
+        // Width of rectangular light.
+        Vec3::new(3.0, 0.0, 0.0),
+
+        // Depth of rectangular light.
+        Vec3::new(0.0, 0.0, 3.0),
+
+        // Warm golden color.
+        Vec3::new(1.0, 0.65, 0.25),
+
+        // Intensity.
+        0.8,
+    ));
 
     let lantern_positions = [
         // ORIGINAL LANTERNS — retained

@@ -207,7 +207,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .unwrap_or_else(|| "final".into());
     
     if mode == "festival" {
-    let scene = festival::build_scene();
+        let mut scene = festival::build_scene();
 
     let width = 640;
     let height = 360;
@@ -243,9 +243,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     };
 
+    // Read area-light samples from the command line.
+    let area_samples: u32 = env::args()
+        .nth(3)
+        .unwrap_or_else(|| "4".to_string())
+        .parse()?;
+
+    // Convert sample count to grid size.
+    scene.area_light_grid = match area_samples {
+        1 => 1,
+        4 => 2,
+        16 => 4,
+        64 => 8,
+        _ => {
+            return Err(
+                "Use 1, 4, 16, or 64 area-light samples."
+                    .into()
+            );
+        }
+    };
+
     println!(
-        "Rendering lantern festival with {} samples per pixel...",
-        samples_per_pixel
+        "Rendering festival: {} SPP, {} area-light samples",
+        samples_per_pixel,
+        area_samples,
     );
 
     // Measure actual render time.
@@ -263,8 +284,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let elapsed = start.elapsed();
 
     let filename = format!(
-        "output/festival_{}spp.png",
-        samples_per_pixel
+        "output/festival_{}spp_{}area.png",
+        samples_per_pixel,
+        area_samples,
     );
 
     film.save_png(&filename)?;

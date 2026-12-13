@@ -1,5 +1,5 @@
 use crate::{
-    light::PointLight,
+    light::{PointLight, AreaLight},
     ray::Ray,
     shape::{HitRecord, Shape},
 };
@@ -7,6 +7,13 @@ use crate::{
 pub struct Scene {
     pub shapes: Vec<Box<dyn Shape>>,
     pub lights: Vec<PointLight>,
+
+    // NEW: rectangular area lights.
+    pub area_lights: Vec<AreaLight>,
+
+    // NEW: number of subdivisions per light axis.
+    pub area_light_grid: u32,
+
     pub ambient: f32,
 }
 
@@ -15,6 +22,8 @@ impl Scene {
         Self {
             shapes: Vec::new(),
             lights: Vec::new(),
+            area_lights: Vec::new(),
+            area_light_grid: 2,
             ambient: 0.08,
         }
     }
@@ -28,6 +37,13 @@ impl Scene {
 
     pub fn add_light(&mut self, light: PointLight) {
         self.lights.push(light);
+    }
+
+    pub fn add_area_light(
+        &mut self,
+        light: AreaLight,
+    ) {
+        self.area_lights.push(light);
     }
 
     pub fn hit(

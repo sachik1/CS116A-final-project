@@ -64,62 +64,127 @@ fn is_shadowed(
         .is_some()
 }
 
-fn shade_pixel(
+
+fn light_contribution(
     hit: &HitRecord,
     camera_position: Vec3,
+    light_position: Vec3,
+    light_color: Vec3,
+    light_intensity: f32,
     scene: &Scene,
 ) -> Vec3 {
     let material = hit.material;
 
     let n = hit.normal.normalize();
 
-    let v = (camera_position - hit.point).normalize();
+    let v = (camera_position - hit.point)
+        .normalize();
 
-    let mut color = material.diffuse * scene.ambient;
+    let to_light = light_position - hit.point;
 
+    let distance = to_light.length();
+
+    if distance <= EPSILON {
+        return Vec3::ZERO;
+    }
+
+    let l = to_light / distance;
+
+    // Lambert diffuse shading.
+    let lambert = n.dot(l).max(0.0);
+
+    if lambert <= 0.0 {
+        return Vec3::ZERO;
+    }
+
+    // Determine whether the light sample is visible.
+    if is_shadowed(
+        hit,
+        light_position,
+        scene,
+    ) {
+        return Vec3::ZERO;
+    }
+
+    let diffuse = material.diffuse * lambert;
+
+    // Blinn-Phong specular shading.
+    let half_vector = l + v;
+
+    let specular = if half_vector.length_squared()
+        > 1e-12
+    {
+        let h = half_vector.normalize();
+
+        let specular_factor = n
+            .dot(h)
+            .max(0.0)
+            .powf(material.shininess);
+
+        material.specular * specular_factor
+    } else {
+        Vec3::ZERO
+    };
+
+    (diffuse + specular)
+        * light_color
+        * light_intensity
+}
+
+
+/// Calculate total illumination at an intersection.
+fn shade_pixel(
+    hit: &HitRecord,
+    camera_position: Vec3,
+    scene: &Scene,
+    rng: &mut StdRng,
+) -> Vec3 {
+    let material = hit.material;
+
+    // Start with ambient lighting.
+    let mut color = material.diffuse
+        * scene.ambient;
+
+    // 1. Handle existing point lights.
     for light in &scene.lights {
-        let to_light = light.position - hit.point;
+        color += light_contribution(
+            hit,
+            camera_position,
+            light.position,
+            light.color,
+            light.intensity,
+            scene,
+        );
+    }
 
-        let distance = to_light.length();
+    // 2. Handle rectangular area lights.
+    for light in &scene.area_lights {
 
-        if distance <= EPSILON {
-            continue;
+        let samples = jittered_samples(
+            scene.area_light_grid.max(1),
+            rng,
+        );
+
+        let mut light_sum = Vec3::ZERO;
+
+        // Sample multiple positions on the light.
+        for &(s, t) in &samples {
+
+            let position =
+                light.sample_position(s, t);
+
+            light_sum += light_contribution(
+                hit,
+                camera_position,
+                position,
+                light.color,
+                light.intensity,
+                scene,
+            );
         }
 
-        let l = to_light / distance;
-
-        let lambert = n.dot(l).max(0.0);
-
-        if lambert <= 0.0 {
-            continue;
-        }
-
-        if is_shadowed(hit, light.position, scene) {
-            continue;
-        }
-
-        let diffuse = material.diffuse * lambert;
-
-        let half_vector = l + v;
-
-        let specular = if half_vector.length_squared()
-            > 1e-12
-        {
-            let h = half_vector.normalize();
-
-            let specular_factor = n
-                .dot(h)
-                .max(0.0)
-                .powf(material.shininess);
-
-            material.specular * specular_factor
-        } else {
-            Vec3::ZERO
-        };
-
-        color += (diffuse + specular)
-            * light.color
-            * light.intensity;
+        // Average all lighting contributions.
+        color += light_sum / samples.len() as f32;
     }
 
     color.clamp(Vec3::ZERO, Vec3::ONE)
@@ -258,6 +323,7 @@ fn render_internal(
                             &hit,
                             camera.eye(),
                             scene,
+                            &mut rng,
                         )
                     } else if stars {
                         from_color(starfield(x, y))
