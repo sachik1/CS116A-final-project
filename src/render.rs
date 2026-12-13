@@ -1,6 +1,10 @@
 use glam::Vec3;
 use rand::{rngs::StdRng, SeedableRng};
-use crate::sampling::jittered_samples;
+
+use crate::sampling::{
+    jittered_samples,
+    stratified_lens_samples,
+};
 
 use crate::{
     camera::Camera,
@@ -64,7 +68,6 @@ fn is_shadowed(
         .is_some()
 }
 
-
 fn light_contribution(
     hit: &HitRecord,
     camera_position: Vec3,
@@ -76,12 +79,9 @@ fn light_contribution(
     let material = hit.material;
 
     let n = hit.normal.normalize();
-
-    let v = (camera_position - hit.point)
-        .normalize();
+    let v = (camera_position - hit.point).normalize();
 
     let to_light = light_position - hit.point;
-
     let distance = to_light.length();
 
     if distance <= EPSILON {
@@ -90,47 +90,38 @@ fn light_contribution(
 
     let l = to_light / distance;
 
-    // Lambert diffuse shading.
     let lambert = n.dot(l).max(0.0);
 
     if lambert <= 0.0 {
         return Vec3::ZERO;
     }
 
-    // Determine whether the light sample is visible.
-    if is_shadowed(
-        hit,
-        light_position,
-        scene,
-    ) {
+    if is_shadowed(hit, light_position, scene) {
         return Vec3::ZERO;
     }
 
     let diffuse = material.diffuse * lambert;
 
-    // Blinn-Phong specular shading.
     let half_vector = l + v;
 
-    let specular = if half_vector.length_squared()
-        > 1e-12
-    {
-        let h = half_vector.normalize();
+    let specular =
+        if half_vector.length_squared() > 1e-12 {
+            let h = half_vector.normalize();
 
-        let specular_factor = n
-            .dot(h)
-            .max(0.0)
-            .powf(material.shininess);
+            let specular_factor = n
+                .dot(h)
+                .max(0.0)
+                .powf(material.shininess);
 
-        material.specular * specular_factor
-    } else {
-        Vec3::ZERO
-    };
+            material.specular * specular_factor
+        } else {
+            Vec3::ZERO
+        };
 
     (diffuse + specular)
         * light_color
         * light_intensity
 }
-
 
 /// Calculate total illumination at an intersection.
 fn shade_pixel(
@@ -141,11 +132,11 @@ fn shade_pixel(
 ) -> Vec3 {
     let material = hit.material;
 
-    // Start with ambient lighting.
-    let mut color = material.diffuse
-        * scene.ambient;
+    // NEW: start with ambient + emission
+    let mut color =
+        material.diffuse * scene.ambient
+        + material.emission;
 
-    // 1. Handle existing point lights.
     for light in &scene.lights {
         color += light_contribution(
             hit,
@@ -157,9 +148,7 @@ fn shade_pixel(
         );
     }
 
-    // 2. Handle rectangular area lights.
     for light in &scene.area_lights {
-
         let samples = jittered_samples(
             scene.area_light_grid.max(1),
             rng,
@@ -167,9 +156,7 @@ fn shade_pixel(
 
         let mut light_sum = Vec3::ZERO;
 
-        // Sample multiple positions on the light.
         for &(s, t) in &samples {
-
             let position =
                 light.sample_position(s, t);
 
@@ -183,7 +170,6 @@ fn shade_pixel(
             );
         }
 
-        // Average all lighting contributions.
         color += light_sum / samples.len() as f32;
     }
 
@@ -210,7 +196,6 @@ fn starfield(x: u32, y: u32) -> Color {
         && y % 10 == star_y
     {
         let brightness = 150 + (hash % 106) as u8;
-
         [brightness, brightness, brightness]
     } else {
         [0, 0, 0]
@@ -252,7 +237,6 @@ pub fn render(
     )
 }
 
-/// Render an image using stratified jittered supersampling.
 pub fn render_sampled(
     camera: &Camera,
     scene: &Scene,
@@ -287,23 +271,32 @@ fn render_internal(
         background,
     );
 
-    // Fixed seed makes renders reproducible.
     let mut rng = StdRng::seed_from_u64(42);
+    let mut lens_rng = StdRng::seed_from_u64(123);
+    let mut light_rng = StdRng::seed_from_u64(456);
 
     for y in 0..height {
         for x in 0..width {
-
-            // Generate subpixel sample locations.
             let samples = jittered_samples(
                 grid_size,
                 &mut rng,
             );
 
+            let lens_samples =
+                if camera.aperture_radius() > 0.0 {
+                    stratified_lens_samples(
+                        grid_size,
+                        &mut lens_rng,
+                    )
+                } else {
+                    Vec::new()
+                };
+
             let mut accumulated_color = Vec3::ZERO;
 
-            // Trace one ray for each subpixel sample.
-            for &(offset_x, offset_y) in &samples {
-
+            for (sample_index, &(offset_x, offset_y))
+                in samples.iter().enumerate()
+            {
                 let s = (x as f32 + offset_x)
                     / width as f32;
 
@@ -311,7 +304,20 @@ fn render_internal(
                     - (y as f32 + offset_y)
                     / height as f32;
 
-                let ray = camera.ray(s, t);
+                let ray =
+                    if camera.aperture_radius() > 0.0 {
+                        let (lens_x, lens_y) =
+                            lens_samples[sample_index];
+
+                        camera.ray_with_lens(
+                            s,
+                            t,
+                            lens_x,
+                            lens_y,
+                        )
+                    } else {
+                        camera.ray(s, t)
+                    };
 
                 let sample_color =
                     if let Some(hit) = scene.hit(
@@ -321,9 +327,9 @@ fn render_internal(
                     ) {
                         shade_pixel(
                             &hit,
-                            camera.eye(),
+                            ray.origin(),
                             scene,
-                            &mut rng,
+                            &mut light_rng,
                         )
                     } else if stars {
                         from_color(starfield(x, y))
@@ -334,11 +340,9 @@ fn render_internal(
                 accumulated_color += sample_color;
             }
 
-            // Average all sampled colors.
             let averaged_color =
                 accumulated_color / samples.len() as f32;
 
-            // Convert the final color into RGB.
             film.set_pixel(
                 x,
                 y,

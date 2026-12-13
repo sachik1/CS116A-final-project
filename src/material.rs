@@ -5,6 +5,9 @@ pub struct Material {
     pub diffuse: Vec3,
     pub specular: Vec3,
     pub shininess: f32,
+
+    // NEW: emissive color contribution
+    pub emission: Vec3,
 }
 
 impl Material {
@@ -17,6 +20,15 @@ impl Material {
             diffuse,
             specular,
             shininess,
+            emission: Vec3::ZERO,
         }
+    }
+
+    pub fn with_emission(
+        mut self,
+        emission: Vec3,
+    ) -> Self {
+        self.emission = emission;
+        self
     }
 }

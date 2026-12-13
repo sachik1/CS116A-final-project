@@ -38,6 +38,47 @@ pub fn jittered_samples<R: Rng + ?Sized>(
     samples
 }
 
+/// Convert a uniformly distributed square sample
+/// into a uniformly distributed circular lens sample.
+pub fn sample_disk(
+    u: f32,
+    v: f32,
+) -> (f32, f32) {
+    let radius = u.sqrt();
+
+    let theta =
+        2.0 * std::f32::consts::PI * v;
+
+    let x = radius * theta.cos();
+    let y = radius * theta.sin();
+
+    (x, y)
+}
+
+/// Generate stratified samples across the camera lens.
+pub fn stratified_lens_samples<R: Rng + ?Sized>(
+    grid_size: u32,
+    rng: &mut R,
+) -> Vec<(f32, f32)> {
+
+    let square_samples =
+        jittered_samples(grid_size, rng);
+
+    let mut lens_samples: Vec<(f32, f32)> =
+        square_samples
+            .into_iter()
+            .map(|(u, v)| sample_disk(u, v))
+            .collect();
+
+    // Shuffle to avoid correlations between
+    // pixel sampling and lens sampling.
+    use rand::seq::SliceRandom;
+
+    lens_samples.shuffle(rng);
+
+    lens_samples
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +126,22 @@ mod tests {
 
             assert!(*y >= row / 4.0);
             assert!(*y < (row + 1.0) / 4.0);
+        }
+    }
+
+    #[test]
+    fn test_stratified_lens_samples() {
+        let mut rng = StdRng::seed_from_u64(42);
+
+        let samples =
+            stratified_lens_samples(8, &mut rng);
+
+        assert_eq!(samples.len(), 64);
+
+        for (x, y) in samples {
+            assert!(
+                x * x + y * y <= 1.00001
+            );
         }
     }
 }
