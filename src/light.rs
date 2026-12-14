@@ -17,13 +17,7 @@ pub struct AreaLight {
 }
 
 impl AreaLight {
-    pub fn new(
-        center: Vec3,
-        u: Vec3,
-        v: Vec3,
-        color: Vec3,
-        intensity: f32,
-    ) -> Self {
+    pub fn new(center: Vec3, u: Vec3, v: Vec3, color: Vec3, intensity: f32) -> Self {
         Self {
             center,
             u,
@@ -34,14 +28,8 @@ impl AreaLight {
     }
 
     /// Return a position on the rectangular light.
-    pub fn sample_position(
-        &self,
-        s: f32,
-        t: f32,
-    ) -> Vec3 {
-        self.center
-            + (s - 0.5) * self.u
-            + (t - 0.5) * self.v
+    pub fn sample_position(&self, s: f32, t: f32) -> Vec3 {
+        self.center + (s - 0.5) * self.u + (t - 0.5) * self.v
     }
 }
 
@@ -59,10 +47,7 @@ mod tests {
             1.0,
         );
 
-        assert_eq!(
-            light.sample_position(0.5, 0.5),
-            light.center
-        );
+        assert_eq!(light.sample_position(0.5, 0.5), light.center);
     }
 
     #[test]
@@ -75,9 +60,6 @@ mod tests {
             1.0,
         );
 
-        assert_eq!(
-            light.sample_position(0.0, 0.0),
-            Vec3::new(-1.0, 5.0, -1.0)
-        );
+        assert_eq!(light.sample_position(0.0, 0.0), Vec3::new(-1.0, 5.0, -1.0));
     }
 }

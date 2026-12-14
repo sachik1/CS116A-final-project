@@ -1,5 +1,5 @@
 use crate::{
-    light::{PointLight, AreaLight},
+    light::{AreaLight, PointLight},
     ray::Ray,
     shape::{HitRecord, Shape},
 };
@@ -28,10 +28,7 @@ impl Scene {
         }
     }
 
-    pub fn add_shape<T: Shape + 'static>(
-        &mut self,
-        shape: T,
-    ) {
+    pub fn add_shape<T: Shape + 'static>(&mut self, shape: T) {
         self.shapes.push(Box::new(shape));
     }
 
@@ -39,26 +36,16 @@ impl Scene {
         self.lights.push(light);
     }
 
-    pub fn add_area_light(
-        &mut self,
-        light: AreaLight,
-    ) {
+    pub fn add_area_light(&mut self, light: AreaLight) {
         self.area_lights.push(light);
     }
 
-    pub fn hit(
-        &self,
-        ray: &Ray,
-        t_min: f32,
-        t_max: f32,
-    ) -> Option<HitRecord> {
+    pub fn hit(&self, ray: &Ray, t_min: f32, t_max: f32) -> Option<HitRecord> {
         let mut nearest = t_max;
         let mut result = None;
 
         for shape in &self.shapes {
-            if let Some(hit) =
-                shape.hit(ray, t_min, nearest)
-            {
+            if let Some(hit) = shape.hit(ray, t_min, nearest) {
                 nearest = hit.t;
                 result = Some(hit);
             }

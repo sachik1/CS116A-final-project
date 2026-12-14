@@ -9,6 +9,7 @@ dependencies = [
  "glam",
  "image",
  "rand 0.8.8",
+ "rayon",
 ]
 
 [[package]]

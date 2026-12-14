@@ -1,9 +1,6 @@
 use glam::{EulerRot, Mat4, Quat, Vec3};
 
-use crate::{
-    material::Material,
-    ray::Ray,
-};
+use crate::{material::Material, ray::Ray};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Transform {
@@ -45,11 +42,6 @@ pub struct HitRecord {
     pub material: Material,
 }
 
-pub trait Shape {
-    fn hit(
-        &self,
-        ray: &Ray,
-        t_min: f32,
-        t_max: f32,
-    ) -> Option<HitRecord>;
+pub trait Shape: Send + Sync {
+    fn hit(&self, ray: &Ray, t_min: f32, t_max: f32) -> Option<HitRecord>;
 }

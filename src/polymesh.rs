@@ -37,27 +37,16 @@ impl PolyMesh {
         }
     }
 
-    pub fn from_obj<P: AsRef<Path>>(
-        path: P,
-        material: Material,
-    ) -> Result<Self, String> {
-        let file = File::open(path.as_ref())
-            .map_err(|e| {
-                format!("{}: {e}", path.as_ref().display())
-            })?;
+    pub fn from_obj<P: AsRef<Path>>(path: P, material: Material) -> Result<Self, String> {
+        let file =
+            File::open(path.as_ref()).map_err(|e| format!("{}: {e}", path.as_ref().display()))?;
 
         let mut mesh = Self::new(material);
 
-        for (line_index, line) in
-            BufReader::new(file).lines().enumerate()
-        {
+        for (line_index, line) in BufReader::new(file).lines().enumerate() {
             let line = line.map_err(|e| e.to_string())?;
 
-            let trimmed = line
-                .split('#')
-                .next()
-                .unwrap_or("")
-                .trim();
+            let trimmed = line.split('#').next().unwrap_or("").trim();
 
             let mut parts = trimmed.split_whitespace();
 
@@ -71,24 +60,16 @@ impl PolyMesh {
             match kind {
                 "v" | "vn" => {
                     if fields.len() < 3 {
-                        return Err(format!(
-                            "line {line_no}: incomplete {kind}"
-                        ));
+                        return Err(format!("line {line_no}: incomplete {kind}"));
                     }
 
                     let parse = |i: usize| {
-                        fields[i].parse::<f32>().map_err(|_| {
-                            format!(
-                                "line {line_no}: invalid coordinate"
-                            )
-                        })
+                        fields[i]
+                            .parse::<f32>()
+                            .map_err(|_| format!("line {line_no}: invalid coordinate"))
                     };
 
-                    let value = Vec3::new(
-                        parse(0)?,
-                        parse(1)?,
-                        parse(2)?,
-                    );
+                    let value = Vec3::new(parse(0)?, parse(1)?, parse(2)?);
 
                     if kind == "v" {
                         mesh.vertices.push(value);
@@ -109,28 +90,15 @@ impl PolyMesh {
                         normals: [None; 3],
                     };
 
-                    for (corner, field) in
-                        fields.iter().enumerate()
-                    {
-                        let subs: Vec<&str> =
-                            field.split('/').collect();
+                    for (corner, field) in fields.iter().enumerate() {
+                        let subs: Vec<&str> = field.split('/').collect();
 
                         triangle.vertices[corner] =
-                            parse_index(
-                                subs[0],
-                                mesh.vertices.len(),
-                                line_no,
-                            )?;
+                            parse_index(subs[0], mesh.vertices.len(), line_no)?;
 
-                        if subs.len() > 2
-                            && !subs[2].is_empty()
-                        {
+                        if subs.len() > 2 && !subs[2].is_empty() {
                             triangle.normals[corner] =
-                                Some(parse_index(
-                                    subs[2],
-                                    mesh.vertex_normals.len(),
-                                    line_no,
-                                )?);
+                                Some(parse_index(subs[2], mesh.vertex_normals.len(), line_no)?);
                         }
                     }
 
@@ -142,9 +110,7 @@ impl PolyMesh {
         }
 
         if mesh.triangles.is_empty() {
-            return Err(
-                "OBJ contains no triangle faces".into()
-            );
+            return Err("OBJ contains no triangle faces".into());
         }
 
         Ok(mesh)
@@ -198,23 +164,15 @@ impl PolyMesh {
         Some((t, [1.0 - u - v, u, v]))
     }
 
-    fn triangle_normal(
-        &self,
-        tri: &Triangle,
-        weights: [f32; 3],
-    ) -> Vec3 {
+    fn triangle_normal(&self, tri: &Triangle, weights: [f32; 3]) -> Vec3 {
         let a = self.vertices[tri.vertices[0]];
         let b = self.vertices[tri.vertices[1]];
         let c = self.vertices[tri.vertices[2]];
 
-        let geometric =
-            (b - a).cross(c - a).normalize_or_zero();
+        let geometric = (b - a).cross(c - a).normalize_or_zero();
 
-        if let [Some(n0), Some(n1), Some(n2)] =
-            tri.normals
-        {
-            let interpolated =
-                self.vertex_normals[n0] * weights[0]
+        if let [Some(n0), Some(n1), Some(n2)] = tri.normals {
+            let interpolated = self.vertex_normals[n0] * weights[0]
                 + self.vertex_normals[n1] * weights[1]
                 + self.vertex_normals[n2] * weights[2];
 
@@ -227,25 +185,14 @@ impl PolyMesh {
     }
 }
 
-fn parse_index(
-    value: &str,
-    len: usize,
-    line: usize,
-) -> Result<usize, String> {
-    let raw = value.parse::<isize>().map_err(|_| {
-        format!("line {line}: invalid OBJ index '{value}'")
-    })?;
+fn parse_index(value: &str, len: usize, line: usize) -> Result<usize, String> {
+    let raw = value
+        .parse::<isize>()
+        .map_err(|_| format!("line {line}: invalid OBJ index '{value}'"))?;
 
-    let resolved = if raw > 0 {
-        raw - 1
-    } else {
-        len as isize + raw
-    };
+    let resolved = if raw > 0 { raw - 1 } else { len as isize + raw };
 
-    if raw == 0
-        || resolved < 0
-        || resolved >= len as isize
-    {
+    if raw == 0 || resolved < 0 || resolved >= len as isize {
         return Err(format!(
             "line {line}: index '{value}' out of range (length {len})"
         ));
@@ -255,12 +202,7 @@ fn parse_index(
 }
 
 impl Shape for PolyMesh {
-    fn hit(
-        &self,
-        ray: &Ray,
-        t_min: f32,
-        t_max: f32,
-    ) -> Option<HitRecord> {
+    fn hit(&self, ray: &Ray, t_min: f32, t_max: f32) -> Option<HitRecord> {
         let model = self.transform.matrix();
         let inv = model.inverse();
         let local_ray = ray.transform(inv);
@@ -269,29 +211,16 @@ impl Shape for PolyMesh {
         let mut result = None;
 
         for tri in &self.triangles {
-            if let Some((t, weights)) =
-                self.triangle_hit(
-                    tri,
-                    &local_ray,
-                    t_min,
-                    nearest,
-                )
-            {
-                let local_normal =
-                    self.triangle_normal(tri, weights);
+            if let Some((t, weights)) = self.triangle_hit(tri, &local_ray, t_min, nearest) {
+                let local_normal = self.triangle_normal(tri, weights);
 
                 if local_normal.length_squared() < 1e-12 {
                     continue;
                 }
 
-                let point = model.transform_point3(
-                    local_ray.at(t)
-                );
+                let point = model.transform_point3(local_ray.at(t));
 
-                let mut normal = inv
-                    .transpose()
-                    .transform_vector3(local_normal)
-                    .normalize();
+                let mut normal = inv.transpose().transform_vector3(local_normal).normalize();
 
                 if normal.dot(ray.direction()) > 0.0 {
                     normal = -normal;
@@ -330,21 +259,14 @@ mod tests {
             Vec3::new(0.0, 1.0, -3.0),
         ];
 
-        m.vertex_normals = vec![
-            Vec3::Z,
-            Vec3::Z,
-            Vec3::new(0.0, 1.0, 1.0).normalize(),
-        ];
+        m.vertex_normals = vec![Vec3::Z, Vec3::Z, Vec3::new(0.0, 1.0, 1.0).normalize()];
 
         m.triangles.push(Triangle {
             vertices: [0, 1, 2],
             normals: [Some(0), Some(1), Some(2)],
         });
 
-        let ray = Ray::new(
-            Vec3::ZERO,
-            -Vec3::Z,
-        );
+        let ray = Ray::new(Vec3::ZERO, -Vec3::Z);
 
         let h = m.hit(&ray, 0.001, 100.0).unwrap();
 
@@ -367,10 +289,7 @@ mod tests {
             normals: [None; 3],
         });
 
-        let ray = Ray::new(
-            Vec3::ZERO,
-            -Vec3::Z,
-        );
+        let ray = Ray::new(Vec3::ZERO, -Vec3::Z);
 
         let h = m.hit(&ray, 0.001, 10.0).unwrap();
 
@@ -381,17 +300,9 @@ mod tests {
     fn independent_normal_indices_for_shared_vertices() {
         let mut m = PolyMesh::new(mat());
 
-        m.vertices = vec![
-            Vec3::ZERO,
-            Vec3::X,
-            Vec3::Y,
-            Vec3::Z,
-        ];
+        m.vertices = vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z];
 
-        m.vertex_normals = vec![
-            Vec3::Z,
-            Vec3::Y,
-        ];
+        m.vertex_normals = vec![Vec3::Z, Vec3::Y];
 
         m.triangles.push(Triangle {
             vertices: [0, 1, 2],
@@ -403,14 +314,8 @@ mod tests {
             normals: [Some(1); 3],
         });
 
-        assert_eq!(
-            m.triangles[0].vertices[0],
-            m.triangles[1].vertices[0]
-        );
+        assert_eq!(m.triangles[0].vertices[0], m.triangles[1].vertices[0]);
 
-        assert_ne!(
-            m.triangles[0].normals[0],
-            m.triangles[1].normals[0]
-        );
+        assert_ne!(m.triangles[0].normals[0], m.triangles[1].normals[0]);
     }
 }

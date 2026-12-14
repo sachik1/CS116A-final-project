@@ -3,10 +3,7 @@ use rand::Rng;
 /// Generate stratified jittered samples inside a pixel.
 ///
 /// Each sample contains an X and Y offset between 0 and 1.
-pub fn jittered_samples<R: Rng + ?Sized>(
-    grid_size: u32,
-    rng: &mut R,
-) -> Vec<(f32, f32)> {
+pub fn jittered_samples<R: Rng + ?Sized>(grid_size: u32, rng: &mut R) -> Vec<(f32, f32)> {
     assert!(grid_size > 0);
 
     // Preserve the original center sample for 1 SPP.
@@ -14,22 +11,16 @@ pub fn jittered_samples<R: Rng + ?Sized>(
         return vec![(0.5, 0.5)];
     }
 
-    let mut samples = Vec::with_capacity(
-        (grid_size * grid_size) as usize
-    );
+    let mut samples = Vec::with_capacity((grid_size * grid_size) as usize);
 
     for row in 0..grid_size {
         for col in 0..grid_size {
             let jitter_x = rng.gen::<f32>();
             let jitter_y = rng.gen::<f32>();
 
-            let sample_x =
-                (col as f32 + jitter_x)
-                / grid_size as f32;
+            let sample_x = (col as f32 + jitter_x) / grid_size as f32;
 
-            let sample_y =
-                (row as f32 + jitter_y)
-                / grid_size as f32;
+            let sample_y = (row as f32 + jitter_y) / grid_size as f32;
 
             samples.push((sample_x, sample_y));
         }
@@ -40,14 +31,10 @@ pub fn jittered_samples<R: Rng + ?Sized>(
 
 /// Convert a uniformly distributed square sample
 /// into a uniformly distributed circular lens sample.
-pub fn sample_disk(
-    u: f32,
-    v: f32,
-) -> (f32, f32) {
+pub fn sample_disk(u: f32, v: f32) -> (f32, f32) {
     let radius = u.sqrt();
 
-    let theta =
-        2.0 * std::f32::consts::PI * v;
+    let theta = 2.0 * std::f32::consts::PI * v;
 
     let x = radius * theta.cos();
     let y = radius * theta.sin();
@@ -56,19 +43,13 @@ pub fn sample_disk(
 }
 
 /// Generate stratified samples across the camera lens.
-pub fn stratified_lens_samples<R: Rng + ?Sized>(
-    grid_size: u32,
-    rng: &mut R,
-) -> Vec<(f32, f32)> {
+pub fn stratified_lens_samples<R: Rng + ?Sized>(grid_size: u32, rng: &mut R) -> Vec<(f32, f32)> {
+    let square_samples = jittered_samples(grid_size, rng);
 
-    let square_samples =
-        jittered_samples(grid_size, rng);
-
-    let mut lens_samples: Vec<(f32, f32)> =
-        square_samples
-            .into_iter()
-            .map(|(u, v)| sample_disk(u, v))
-            .collect();
+    let mut lens_samples: Vec<(f32, f32)> = square_samples
+        .into_iter()
+        .map(|(u, v)| sample_disk(u, v))
+        .collect();
 
     // Shuffle to avoid correlations between
     // pixel sampling and lens sampling.
@@ -106,10 +87,7 @@ mod tests {
     fn test_center_sample() {
         let mut rng = StdRng::seed_from_u64(42);
 
-        assert_eq!(
-            jittered_samples(1, &mut rng),
-            vec![(0.5, 0.5)]
-        );
+        assert_eq!(jittered_samples(1, &mut rng), vec![(0.5, 0.5)]);
     }
 
     #[test]
@@ -133,15 +111,12 @@ mod tests {
     fn test_stratified_lens_samples() {
         let mut rng = StdRng::seed_from_u64(42);
 
-        let samples =
-            stratified_lens_samples(8, &mut rng);
+        let samples = stratified_lens_samples(8, &mut rng);
 
         assert_eq!(samples.len(), 64);
 
         for (x, y) in samples {
-            assert!(
-                x * x + y * y <= 1.00001
-            );
+            assert!(x * x + y * y <= 1.00001);
         }
     }
 }

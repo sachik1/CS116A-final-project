@@ -17,11 +17,7 @@ pub struct Sphere {
 }
 
 impl Sphere {
-    pub fn new(
-        center: Vec3,
-        radius: f32,
-        material: Material,
-    ) -> Self {
+    pub fn new(center: Vec3, radius: f32, material: Material) -> Self {
         assert!(radius > 0.0);
 
         Self {
@@ -35,11 +31,7 @@ impl Sphere {
         }
     }
 
-    pub fn with_transform(
-        radius: f32,
-        transform: Transform,
-        material: Material,
-    ) -> Self {
+    pub fn with_transform(radius: f32, transform: Transform, material: Material) -> Self {
         assert!(radius > 0.0);
 
         assert!(
@@ -56,27 +48,18 @@ impl Sphere {
         }
     }
 
-    pub fn with_texture(
-        mut self,
-        texture: Arc<RgbImage>,
-    ) -> Self {
+    pub fn with_texture(mut self, texture: Arc<RgbImage>) -> Self {
         self.texture = Some(texture);
         self
     }
 
     pub fn intersect(&self, ray: &Ray) -> Option<f32> {
-        self.hit(ray, 0.0001, f32::INFINITY)
-            .map(|record| record.t)
+        self.hit(ray, 0.0001, f32::INFINITY).map(|record| record.t)
     }
 }
 
 impl Shape for Sphere {
-    fn hit(
-        &self,
-        ray: &Ray,
-        t_min: f32,
-        t_max: f32,
-    ) -> Option<HitRecord> {
+    fn hit(&self, ray: &Ray, t_min: f32, t_max: f32) -> Option<HitRecord> {
         let model = self.transform.matrix();
         let inverse = model.inverse();
 
@@ -88,8 +71,7 @@ impl Shape for Sphere {
         let a = direction.dot(direction);
         let half_b = origin.dot(direction);
 
-        let c = origin.length_squared()
-            - self.radius * self.radius;
+        let c = origin.length_squared() - self.radius * self.radius;
 
         let discriminant = half_b * half_b - a * c;
 
@@ -127,16 +109,13 @@ impl Shape for Sphere {
 
             let longitude = p.x.atan2(p.z);
 
-            let u = (0.5 + longitude / (2.0 * PI))
-                .rem_euclid(1.0);
+            let u = (0.5 + longitude / (2.0 * PI)).rem_euclid(1.0);
 
             let v = p.y.clamp(-1.0, 1.0).acos() / PI;
 
-            let x = ((u * texture.width() as f32) as u32)
-                .min(texture.width() - 1);
+            let x = ((u * texture.width() as f32) as u32).min(texture.width() - 1);
 
-            let y = ((v * texture.height() as f32) as u32)
-                .min(texture.height() - 1);
+            let y = ((v * texture.height() as f32) as u32).min(texture.height() - 1);
 
             let pixel = texture.get_pixel(x, y).0;
 
@@ -165,22 +144,12 @@ mod tests {
         let sphere = Sphere::new(
             Vec3::new(0.0, 0.0, -5.0),
             1.0,
-            Material::new(
-                Vec3::ONE,
-                Vec3::ZERO,
-                1.0,
-            ),
+            Material::new(Vec3::ONE, Vec3::ZERO, 1.0),
         );
 
-        let ray = Ray::new(
-            Vec3::ZERO,
-            -Vec3::Z,
-        );
+        let ray = Ray::new(Vec3::ZERO, -Vec3::Z);
 
-        assert!(
-            (sphere.intersect(&ray).unwrap() - 4.0).abs()
-                < 1e-5
-        );
+        assert!((sphere.intersect(&ray).unwrap() - 4.0).abs() < 1e-5);
     }
 
     #[test]
@@ -192,21 +161,11 @@ mod tests {
                 scale: Vec3::splat(2.0),
                 ..Transform::default()
             },
-            Material::new(
-                Vec3::ONE,
-                Vec3::ZERO,
-                1.0,
-            ),
+            Material::new(Vec3::ONE, Vec3::ZERO, 1.0),
         );
 
-        let ray = Ray::new(
-            Vec3::ZERO,
-            -Vec3::Z,
-        );
+        let ray = Ray::new(Vec3::ZERO, -Vec3::Z);
 
-        assert!(
-            (sphere.intersect(&ray).unwrap() - 3.0).abs()
-                < 1e-5
-        );
+        assert!((sphere.intersect(&ray).unwrap() - 3.0).abs() < 1e-5);
     }
 }
