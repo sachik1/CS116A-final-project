@@ -821,7 +821,7 @@ atmosphere of a nighttime lantern festival.
 ## 18. Submission Materials
 
 - [Final hero image](results/final/hero.png)
-- [Experiment images and benchmark logs](results/)
+- [Experiment images and benchmark logs](results/benchmarks)
 - [Original Blender boat model](assets/boat.blend)
-- Poster PDF and PowerPoint source: pending upload.
-- Five-minute narrated demonstration video: pending upload and accessible link.
+- Poster PDF and PowerPoint source: https://drive.google.com/file/d/1R1FZV35fbYt2rfuco5PfFC-6_nuE6tta/view?usp=sharing
+- Five-minute narrated demonstration video: https://drive.google.com/file/d/15L9qyD4mFgjqmwtDhnbFpW04Nh_NPnw2/view?usp=sharing
