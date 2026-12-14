@@ -31,17 +31,11 @@ use sphere::Sphere;
 const WIDTH: u32 = 800;
 const HEIGHT: u32 = 600;
 
-// ======================================================
-// MATERIAL HELPER
-// ======================================================
 
 fn material(diffuse: Vec3, shine: f32) -> Material {
     Material::new(diffuse, Vec3::splat(0.38), shine)
 }
 
-// ======================================================
-// ORIGINAL PYRAMID SCENE
-// ======================================================
 
 fn pyramid(material: Material) -> PolyMesh {
     let mut mesh = PolyMesh::new(material);
@@ -70,10 +64,6 @@ fn pyramid(material: Material) -> PolyMesh {
 
     mesh
 }
-
-// ======================================================
-// ORIGINAL RAY TRACING SCENES
-// ======================================================
 
 fn scene_for_mode(mode: &str) -> Result<Scene, Box<dyn Error>> {
     let mut scene = Scene::new();
@@ -158,20 +148,9 @@ fn scene_for_mode(mode: &str) -> Result<Scene, Box<dyn Error>> {
     Ok(scene)
 }
 
-// ======================================================
-// MAIN PROGRAM
-// ======================================================
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mode = env::args().nth(1).unwrap_or_else(|| "final".into());
-
-    // ==================================================
-    // FINAL PROJECT: CINEMATIC LANTERN FESTIVAL
-    // ==================================================
-
-    // ==================================================
-    // STANDALONE BLOOM POST-PROCESSING MODE
-    // ==================================================
 
     if mode == "bloom" {
         let input = env::args()
@@ -220,11 +199,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     if mode == "festival" {
         let mut scene = festival::build_scene();
-
-        // ==============================================
-        // IMAGE RESOLUTION
-        // ==============================================
-
         // Optional sixth argument controls image width.
         // Maintain a cinematic 16:9 aspect ratio.
 
@@ -238,10 +212,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         let height = width / 16 * 9;
 
-        // ==============================================
-        // CINEMATIC CAMERA
-        // ==============================================
-
         let mut camera = Camera::new(
             festival::CAMERA_EYE,
             festival::CAMERA_TARGET,
@@ -250,9 +220,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             festival::CAMERA_FOV,
         );
 
-        // ==============================================
-        // CHUNK 3: JITTERED SUPERSAMPLING
-        // ==============================================
 
         let spp: u32 = env::args().nth(2).unwrap_or_else(|| "16".into()).parse()?;
 
@@ -294,9 +261,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         };
 
-        // ==============================================
-        // CHUNK 5: THIN-LENS CAMERA
-        // ==============================================
 
         // Smaller aperture for gentle,
         // photographic depth of field.
@@ -332,9 +296,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         camera.set_depth_of_field(aperture, focus);
 
-        // ==============================================
-        // RENDER THE FESTIVAL
-        // ==============================================
 
         fs::create_dir_all("output")?;
 
@@ -362,9 +323,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         let elapsed = start.elapsed();
 
-        // ==============================================
-        // SAVE THE IMAGE
-        // ==============================================
 
         let filename = format!(
             "output/festival_cinematic_\
@@ -390,9 +348,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    // ==================================================
-    // ORIGINAL ASSIGNMENT RENDERING MODES
-    // ==================================================
 
     let scene = scene_for_mode(&mode)?;
 

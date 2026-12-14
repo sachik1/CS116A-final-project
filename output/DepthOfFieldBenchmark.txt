@@ -1,6 +1,0 @@
-Depth of field experiment
-320 x 180, 4 SPP, 1 area sample
-Pinhole: 47.33 seconds
-Foreground: 47.60 seconds
-Boat: 47.50 seconds
-Background: 47.48 seconds

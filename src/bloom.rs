@@ -2,9 +2,6 @@ use glam::Vec3;
 use image::{Rgb, RgbImage};
 use std::path::Path;
 
-// ======================================================
-// FINAL CINEMATIC BLOOM SETTINGS
-// ======================================================
 
 #[derive(Debug, Clone, Copy)]
 pub struct BloomSettings {
@@ -28,9 +25,6 @@ impl Default for BloomSettings {
     }
 }
 
-// ======================================================
-// NORMALIZED GAUSSIAN KERNEL
-// ======================================================
 
 fn gaussian_kernel(radius: usize, sigma: f32) -> Vec<f32> {
     let mut kernel = Vec::new();
@@ -54,9 +48,6 @@ fn gaussian_kernel(radius: usize, sigma: f32) -> Vec<f32> {
     kernel
 }
 
-// ======================================================
-// SEPARABLE GAUSSIAN BLUR
-// ======================================================
 
 fn gaussian_blur(
     pixels: &[Vec3],
@@ -110,9 +101,6 @@ fn gaussian_blur(
     vertical
 }
 
-// ======================================================
-// APPLY CINEMATIC BLOOM
-// ======================================================
 
 pub fn apply_bloom(image: &RgbImage, settings: BloomSettings) -> RgbImage {
     let width = image.width() as usize;
@@ -190,9 +178,6 @@ pub fn apply_bloom(image: &RgbImage, settings: BloomSettings) -> RgbImage {
     output
 }
 
-// ======================================================
-// BLOOM POST-PROCESSING MODE
-// ======================================================
 
 pub fn bloom_file(
     input: impl AsRef<Path>,

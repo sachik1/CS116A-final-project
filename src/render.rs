@@ -16,17 +16,10 @@ use crate::{
     shape::HitRecord,
 };
 
-// ======================================================
-// RENDERING CONFIGURATION
-// ======================================================
-
 const EPSILON: f32 = 0.001;
 
 const MAX_REFLECTION_DEPTH: u32 = 1;
 
-// ======================================================
-// COLOR CONVERSION
-// ======================================================
 
 fn to_color(color: Vec3) -> Color {
     let c = color.clamp(Vec3::ZERO, Vec3::ONE);
@@ -45,10 +38,6 @@ fn from_color(color: Color) -> Vec3 {
         color[2] as f32 / 255.0,
     )
 }
-
-// ======================================================
-// SHADOW RAYS
-// ======================================================
 
 fn is_shadowed(hit: &HitRecord, light_position: Vec3, scene: &Scene) -> bool {
     let toward_light = light_position - hit.point;
@@ -86,9 +75,6 @@ fn is_shadowed(hit: &HitRecord, light_position: Vec3, scene: &Scene) -> bool {
         .is_some()
 }
 
-// ======================================================
-// LAMBERT AND BLINN-PHONG LIGHTING
-// ======================================================
 
 fn light_contribution(
     hit: &HitRecord,
@@ -141,9 +127,6 @@ fn light_contribution(
     (diffuse + specular) * light_color * light_intensity
 }
 
-// ======================================================
-// LOCAL SHADING AND EMISSION
-// ======================================================
 
 fn shade_pixel(hit: &HitRecord, camera_position: Vec3, scene: &Scene, rng: &mut StdRng) -> Vec3 {
     let material = hit.material;
@@ -189,17 +172,11 @@ fn shade_pixel(hit: &HitRecord, camera_position: Vec3, scene: &Scene, rng: &mut 
     color.clamp(Vec3::ZERO, Vec3::ONE)
 }
 
-// ======================================================
-// REFLECTION DIRECTION
-// ======================================================
 
 fn reflect_direction(incoming: Vec3, normal: Vec3) -> Vec3 {
     incoming - 2.0 * incoming.dot(normal) * normal
 }
 
-// ======================================================
-// PROCEDURAL WATER RIPPLE NORMALS
-// ======================================================
 
 fn water_normal(position: Vec3, normal: Vec3, strength: f32) -> Vec3 {
     if strength <= 0.0 {
@@ -218,9 +195,6 @@ fn water_normal(position: Vec3, normal: Vec3, strength: f32) -> Vec3 {
     (normal + ripple).normalize()
 }
 
-// ======================================================
-// FRESNEL REFLECTIVITY
-// ======================================================
 
 fn fresnel_reflectivity(incoming: Vec3, normal: Vec3, base_reflectivity: f32) -> f32 {
     let cosine = (-incoming).dot(normal).clamp(0.0, 1.0);
@@ -230,9 +204,7 @@ fn fresnel_reflectivity(incoming: Vec3, normal: Vec3, base_reflectivity: f32) ->
     fresnel.clamp(0.0, 1.0)
 }
 
-// ======================================================
-// ORIGINAL STARFIELD
-// ======================================================
+
 
 fn starfield(x: u32, y: u32) -> Color {
     let cell_x = x / 10;
@@ -257,9 +229,6 @@ fn starfield(x: u32, y: u32) -> Color {
     }
 }
 
-// ======================================================
-// FINAL CINEMATIC NIGHT SKY
-// ======================================================
 
 fn night_sky(direction: Vec3) -> Vec3 {
     let d = direction.normalize();
@@ -290,9 +259,7 @@ fn night_sky(direction: Vec3) -> Vec3 {
     base + atmosphere
 }
 
-// ======================================================
-// BACKGROUND COLOR
-// ======================================================
+
 
 fn background_color(
     ray: &Ray,
@@ -311,9 +278,6 @@ fn background_color(
     }
 }
 
-// ======================================================
-// RECURSIVE RAY TRACING
-// ======================================================
 
 fn trace_ray(
     ray: &Ray,
@@ -400,25 +364,16 @@ fn trace_ray(
     local_color * (1.0 - reflection_amount) + reflected_color * reflection_amount
 }
 
-// ======================================================
-// ORIGINAL EARTH MODE
-// ======================================================
+
 
 pub fn render_earth(camera: &Camera, scene: &Scene, width: u32, height: u32) -> Film {
     render_internal(camera, scene, width, height, [0, 0, 0], true, false, 1)
 }
 
-// ======================================================
-// STANDARD RENDERING MODE
-// ======================================================
-
 pub fn render(camera: &Camera, scene: &Scene, width: u32, height: u32, background: Color) -> Film {
     render_internal(camera, scene, width, height, background, false, false, 1)
 }
 
-// ======================================================
-// FESTIVAL SUPERSAMPLED MODE
-// ======================================================
 
 pub fn render_sampled(
     camera: &Camera,
@@ -433,9 +388,7 @@ pub fn render_sampled(
     )
 }
 
-// ======================================================
-// PARALLEL RENDERING AND PROGRESS TRACKING
-// ======================================================
+
 
 fn render_internal(
     camera: &Camera,

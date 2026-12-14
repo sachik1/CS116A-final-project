@@ -10,9 +10,6 @@ use crate::{
     shape::Transform,
 };
 
-// ======================================================
-// FINAL CINEMATIC CAMERA
-// ======================================================
 
 pub const CAMERA_EYE: Vec3 = Vec3::new(0.0, 1.95, 7.8);
 
@@ -24,9 +21,6 @@ pub const BOAT_POSITION: Vec3 = Vec3::new(0.0, 0.42, 1.5);
 
 pub const BOAT_FOCUS: Vec3 = Vec3::new(0.0, 0.65, 1.5);
 
-// ======================================================
-// DETAILED LANTERN GEOMETRY
-// ======================================================
 
 fn lantern_mesh(center: Vec3, scale: f32, yaw: f32, material: Material) -> PolyMesh {
     let mut mesh = PolyMesh::new(material);
@@ -85,9 +79,6 @@ fn lantern_mesh(center: Vec3, scale: f32, yaw: f32, material: Material) -> PolyM
     mesh
 }
 
-// ======================================================
-// SIMPLIFIED DISTANT LANTERN GEOMETRY
-// ======================================================
 
 fn distant_lantern(center: Vec3, scale: f32, yaw: f32, material: Material) -> PolyMesh {
     let mut mesh = PolyMesh::new(material);
@@ -135,10 +126,6 @@ fn distant_lantern(center: Vec3, scale: f32, yaw: f32, material: Material) -> Po
     mesh
 }
 
-// ======================================================
-// EMISSIVE LANTERN MATERIALS
-// ======================================================
-
 fn add_lantern(scene: &mut Scene, center: Vec3, scale: f32, detailed: bool, rng: &mut StdRng) {
     let diffuse_colors = [
         Vec3::new(0.85, 0.42, 0.16),
@@ -167,10 +154,6 @@ fn add_lantern(scene: &mut Scene, center: Vec3, scale: f32, detailed: bool, rng:
         scene.add_shape(distant_lantern(center, scale, yaw, paper));
     }
 }
-
-// ======================================================
-// CUSTOM BLENDER BOAT
-// ======================================================
 
 fn add_boat(scene: &mut Scene) {
     let parts = [
@@ -221,9 +204,6 @@ fn add_boat(scene: &mut Scene) {
     }
 }
 
-// ======================================================
-// SCREEN-SPACE COMPOSITION HELPER
-// ======================================================
 
 fn screen_position(x: f32, y: f32, depth: f32) -> Vec3 {
     let forward = (CAMERA_TARGET - CAMERA_EYE).normalize();
@@ -242,19 +222,13 @@ fn screen_position(x: f32, y: f32, depth: f32) -> Vec3 {
         + up * ((1.0 - 2.0 * y) * half_height)
 }
 
-// ======================================================
-// FINAL FESTIVAL SCENE
-// ======================================================
 
 pub fn build_scene() -> Scene {
     let mut scene = Scene::new();
 
     scene.ambient = 0.25;
 
-    // ==================================================
-    // REFLECTIVE WATER
-    // ==================================================
-
+    
     let water = Material::new(
         Vec3::new(0.025, 0.035, 0.080),
         Vec3::new(0.15, 0.12, 0.18),
@@ -265,9 +239,7 @@ pub fn build_scene() -> Scene {
 
     scene.add_shape(Plane::new(Transform::default(), water));
 
-    // ==================================================
-    // MAIN CINEMATIC AREA LIGHT
-    // ==================================================
+
 
     scene.add_area_light(AreaLight::new(
         Vec3::new(-1.7, 5.0, 5.0),
@@ -277,9 +249,7 @@ pub fn build_scene() -> Scene {
         0.78,
     ));
 
-    // ==================================================
-    // WARM LANTERN FILL LIGHTS
-    // ==================================================
+
 
     scene.add_light(PointLight {
         position: Vec3::new(-1.8, 2.8, 2.9),
@@ -305,15 +275,10 @@ pub fn build_scene() -> Scene {
         intensity: 0.22,
     });
 
-    // ==================================================
-    // ADD THE BOAT
-    // ==================================================
 
     add_boat(&mut scene);
 
-    // ==================================================
-    // PROCEDURAL BACKGROUND LANTERNS
-    // ==================================================
+  
 
     let mut rng = StdRng::seed_from_u64(116);
 
@@ -335,9 +300,6 @@ pub fn build_scene() -> Scene {
         }
     }
 
-    // ==================================================
-    // MIDGROUND AND FOREGROUND LANTERNS
-    // ==================================================
 
     for (x, y, depth, scale) in [
         (0.06, 0.16, 7.5, 0.95),
@@ -365,9 +327,6 @@ pub fn build_scene() -> Scene {
         }
     }
 
-    // ==================================================
-    // EXTRA DISTANT LANTERNS FOR ATMOSPHERIC DEPTH
-    // ==================================================
 
     let mut distant_rng = StdRng::seed_from_u64(2026);
 

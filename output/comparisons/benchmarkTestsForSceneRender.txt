@@ -1,6 +1,0 @@
-Anti-aliasing benchmark
-Resolution: 640 x 360
-1 SPP: 17.53 seconds
-4 SPP: 60.62 seconds
-16 SPP: 225.32 seconds
-64 SPP: 778.19 seconds

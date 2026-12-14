@@ -60,6 +60,10 @@ pub fn stratified_lens_samples<R: Rng + ?Sized>(grid_size: u32, rng: &mut R) -> 
     lens_samples
 }
 
+// ======================================================
+// UNIT TESTS
+// ======================================================
+
 #[cfg(test)]
 mod tests {
     use super::*;
